@@ -219,6 +219,23 @@ tr.row-err-mid td { background: #fde8e8 !important; }
     .m-grid2 { grid-template-columns: 1fr; }
     .m-flex2 { flex-direction: column; }
     .dim5-cards { grid-template-columns: repeat(2, 1fr); }
+    /* 年度三站质量对比卡片（2026-12-07） */
+    .year-site-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .year-site-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; }
+    .ysc-title { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-weight: 700; color: #1f3a6b; font-size: 0.82rem; }
+    .ysc-sub { font-weight: 400; color: #5e6f8d; font-size: 0.7rem; }
+    .ysc-row { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 0.74rem; }
+    .ysc-site { width: 46px; flex: none; display: flex; align-items: center; gap: 4px; color: #334155; }
+    .ysc-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+    .ysc-bar { flex: 1; height: 8px; background: #eef2f7; border-radius: 4px; overflow: hidden; position: relative; }
+    .ysc-fill { height: 100%; border-radius: 4px; }
+    .ysc-target { position: absolute; top: -1px; bottom: -1px; width: 1px; background: #c0392b; opacity: 0.6; }
+    .ysc-val { width: 118px; flex: none; text-align: right; font-weight: 600; color: #1e293b; font-size: 0.72rem; line-height: 1.25; }
+    .ysc-note { margin-top: 6px; font-size: 0.68rem; color: #94a3b8; }
+    .year-month-details { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #fbfcfe; }
+    .year-month-details > summary { cursor: pointer; font-weight: 600; color: #1f3a6b; font-size: 0.8rem; outline: none; }
+    .year-month-details > summary:hover { color: var(--primary); }
+    @media (max-width: 900px) { .year-site-cards { grid-template-columns: repeat(2, 1fr); } }
 }
 
 /* ========== 分页 ========== */
@@ -328,9 +345,10 @@ tr.row-err-mid td { background: #fde8e8 !important; }
 
     <!-- 抽检明细 -->
     <div class="section" id="personSection" style="display:none;">
-        <div class="section-title">👥 抽检明细+失误总览 <button class="btn btn-sm" onclick="screenshotSection('personSection','抽检明细+失误总览')" title="截图抽检明细+失误总览" style="margin-left:8px;">📸</button> <span class="section-meta" id="personMeta"></span></div>
+        <div class="section-title"><span id="personTitleText">👥 抽检明细+失误总览</span> <button class="btn btn-sm" onclick="screenshotSection('personSection','抽检明细+失误总览')" title="截图抽检明细+失误总览" style="margin-left:8px;">📸</button> <span class="section-meta" id="personMeta"></span></div>
+        <div id="yearSiteCompare" style="display:none;"></div>
         <div id="yearTrendWrap"></div>
-        <div class="table-wrap">
+        <div class="table-wrap" id="personTableWrap">
             <table class="data-table" id="personTable" style="table-layout:fixed;">
                 <thead>
                     <tr>
@@ -391,7 +409,7 @@ let SITE_MAP = { '袁彬城':'深圳','许嘉林':'深圳','林嘉士':'深圳',
 const FEISHU_PROXY_URL = 'https://zfxwnixlvdxawoylhgxj.supabase.co/functions/v1/feishu-proxy';
 const FEISHU_CLOUDFLARE_PROXY_URL = 'https://feishu-proxy.xuhang1117.workers.dev'; // Cloudflare Worker 代理（2026-09-04）
 const FEISHU_PAGES_PROXY_URL = 'https://yxt-feishu.pages.dev'; // Cloudflare Pages 代理（workers.dev 被屏蔽时的免费线路，2026-09-04）
-const FEISHU_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpmeHduaXhsdmR4YXdveWxoZ3hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIyMDEyNzIsImV4cCI6MjA5Nzc3NzI3Mn0.aPfO4Ry_LzoOColCVx64JQPF-BWga-_J2fX9hg-E4G8';
+const FEISHU_SUPABASE_KEY = 'sb_publishable_lCmJ1FGtWbFpqJMCV8IvdQ_DJVRha-I';
 const SUPABASE_URL = 'https://zfxwnixlvdxawoylhgxj.supabase.co';
 const SUPABASE_KEY = FEISHU_SUPABASE_KEY;
 
@@ -792,8 +810,9 @@ function buildMonthOptions() {
     return opts;
 }
 
-// ===== 年维度选项（2026-11-28 用户定：整年度 / 上半年 / 下半年）=====
+// ===== 年维度选项（2026-12-07 用户定：4 个季度，1月~11月数据；不与前一年度对比）=====
 // 数据从 2026-01-01 起（失误/抽检原始表实际有数）；判责量云端只有 2026-06-10 以后。
+// 年度 = 01/01~11/30（12 月不计入）；四季度 = 10/01~11/30。
 function makeYearOpt(y, kind, start, end, name) {
     return {
         label: name + '（' + formatShortDate(start) + '~' + formatShortDate(end) + '）',
@@ -804,31 +823,37 @@ function makeYearOpt(y, kind, start, end, name) {
 }
 function buildYearOptions() {
     var opts = [];
-    var now = new Date();
     var todayEnd = endOfToday();
     var y = YEAR_FLOOR;
-    var yearEnd = new Date(y, 11, 31, 23, 59, 59, 999);
-    var endAll = new Date(Math.min(yearEnd.getTime(), todayEnd.getTime()));
+    var novEnd = new Date(y, 10, 30, 23, 59, 59, 999);
+    var endAll = new Date(Math.min(novEnd.getTime(), todayEnd.getTime()));
     opts.push(makeYearOpt(y, 'full', new Date(y, 0, 1, 0, 0, 0, 0), endAll, y + '年度'));
-    var h1End = new Date(y, 5, 30, 23, 59, 59, 999);
-    if (h1End.getTime() <= todayEnd.getTime()) {
-        opts.push(makeYearOpt(y, 'h1', new Date(y, 0, 1, 0, 0, 0, 0), h1End, y + '上半年'));
-    }
-    var h2Start = new Date(y, 6, 1, 0, 0, 0, 0);
-    if (h2Start.getTime() <= todayEnd.getTime()) {
-        opts.push(makeYearOpt(y, 'h2', h2Start, endAll, y + '下半年'));
-    }
+    var qDefs = [
+        { kind: 'q1', sm: 0, em: 2, name: '一季度' },
+        { kind: 'q2', sm: 3, em: 5, name: '二季度' },
+        { kind: 'q3', sm: 6, em: 8, name: '三季度' },
+        { kind: 'q4', sm: 9, em: 10, name: '四季度' }
+    ];
+    qDefs.forEach(function (d) {
+        var s = new Date(y, d.sm, 1, 0, 0, 0, 0);
+        var e = new Date(y, d.em + 1, 0, 23, 59, 59, 999);
+        e = new Date(Math.min(e.getTime(), novEnd.getTime(), todayEnd.getTime()));
+        if (s.getTime() <= e.getTime()) opts.push(makeYearOpt(y, d.kind, s, e, y + d.name));
+    });
     return opts;
 }
 function currentYearOption() {
     if (!yearOptions || yearOptions.length === 0) yearOptions = buildYearOptions();
     return yearOptions[Math.max(0, Math.min(currentYearIndex, yearOptions.length - 1))];
 }
-// 年维度的上一期：下半年 → 上半年；整年度/上半年 → 无（无 2025 数据）
+// 年维度的上一期：Q2→Q1、Q3→Q2、Q4→Q3；Q1/整年度 → 无（不做跨年度对比）
 function prevYearRange(wd) {
-    if (!wd || wd.kind !== 'h2') return null;
+    if (!wd) return null;
+    var map = { q2: 'q1', q3: 'q2', q4: 'q3' };
+    var want = map[wd.kind];
+    if (!want) return null;
     for (var i = 0; i < yearOptions.length; i++) {
-        if (yearOptions[i].kind === 'h1') return yearOptions[i];
+        if (yearOptions[i].kind === want) return yearOptions[i];
     }
     return null;
 }
@@ -893,9 +918,10 @@ function unitWords(idx) {
     if (viewUnit === 'year') {
         var yo = getPeriodOptions()[idx];
         if (!yo) return { cur: '本年', prev: null };
-        if (yo.kind === 'h1') return { cur: '上半年', prev: null };
-        if (yo.kind === 'h2') return { cur: '下半年', prev: '上半年' };
-        return { cur: '本年', prev: null };
+        var names = { q1: '一季度', q2: '二季度', q3: '三季度', q4: '四季度' };
+        var prevNames = { q2: '一季度', q3: '二季度', q4: '三季度' };
+        if (yo.kind === 'full') return { cur: '本年', prev: null };
+        return { cur: names[yo.kind] || '本年', prev: prevNames[yo.kind] || null };
     }
     var hasPrev = (monthOptions.length > 0) && (idx + 1 < monthOptions.length);
     return { cur: '本月', prev: hasPrev ? '上月' : null };
@@ -1159,6 +1185,91 @@ function getCurrentNeedRange() {
     return { start: wk[4].monday, end: new Date(Math.min(wk[0].sunday.getTime(), todayEnd.getTime())) };
 }
 
+// ===== 2026-12-17 优学堂云端抽检量（feishu_sampling_YYYY-MM-DD，含 dims 初审人/抽检人）=====
+// 日键结构：{date, online:{站点:{初审人:n}}, physical:{...}, dims:{online:{combos:[[站点,业务方,业务线,初审人,抽检人,数量],...]}, physical:{...}}}
+// 读云端失败/未覆盖/旧格式（无 dims）→ 返回 null，调用方回退飞书原始表。
+var _samplingCloudIndex = null;
+var _samplingCloudIndexAt = 0;
+async function getSamplingCloudIndex() {
+    if (_samplingCloudIndex && Date.now() - _samplingCloudIndexAt < 300000) return _samplingCloudIndex;
+    try {
+        var r = await fetch(SUPABASE_URL + '/rest/v1/app_data?select=value&key=eq.feishu_sampling_index', {
+            headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+        });
+        var rows = await r.json();
+        if (Array.isArray(rows) && rows[0] && rows[0].value) {
+            var o = JSON.parse(rows[0].value);
+            if (o && o.firstDate && o.lastDate) { _samplingCloudIndex = o; _samplingCloudIndexAt = Date.now(); return o; }
+        }
+    } catch (e) {}
+    return null;
+}
+async function fetchSamplingCloudRaw(s, e) {
+    var idx = await getSamplingCloudIndex();
+    if (!idx) return null;
+    if (s < idx.firstDate || e > idx.lastDate) return null;   // 云端未覆盖 → 回退飞书
+    var url = SUPABASE_URL + '/rest/v1/app_data?select=key,value&key=gte.feishu_sampling_' + s + '&key=lte.feishu_sampling_' + e + '&limit=1000';
+    var r = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+    if (!r.ok) return null;
+    var rows = await r.json();
+    if (!Array.isArray(rows)) return null;
+    var out = [];
+    var okDims = true;
+    rows.forEach(function (row) {
+        if (!row || !row.value) return;
+        var o; try { o = JSON.parse(row.value); } catch (err) { return; }
+        if (!o.date || o.date < s || o.date > e) return;
+        if (!o.dims || !o.dims.online || !o.dims.physical) { okDims = false; return; }
+        out.push(o);
+    });
+    if (!okDims) return null;   // 旧日键没有抽检人维度 → 回退飞书，保证数据完整
+    return out;
+}
+// 周/月视图：返回与 processResults 里 sampling 一致的数组（date/site/reviewer=初审人/sampler=抽检人）
+async function fetchSamplingCloudDays(startDate, endDate) {
+    var s = formatDate(startDate), e = formatDate(endDate);
+    var days = await fetchSamplingCloudRaw(s, e);
+    if (days === null) return null;
+    var online = [], physical = [];
+    days.forEach(function (o) {
+        var d = parseDateValue(o.date);
+        if (!d) return;
+        [['online', online], ['physical', physical]].forEach(function (pair) {
+            var combos = (o.dims[pair[0]] && o.dims[pair[0]].combos) || [];
+            combos.forEach(function (c) {
+                if (!Array.isArray(c)) return;
+                var n = Number(c[5]) || 0;
+                if (!n) return;
+                var rec = { date: d, site: String(c[0] || '').trim(), reviewer: String(c[3] || '').trim(), sampler: String(c[4] || '').trim() };
+                for (var i = 0; i < n; i++) pair[1].push(rec);
+            });
+        });
+    });
+    return { online: online, physical: physical };
+}
+// 年度视图：不展开明细，直接用 dims 聚合（季度/月度/人员/站点）
+async function loadYearSamplingFromCloud(wd) {
+    var s = formatDate(wd.monday), e = formatDate(wd.sunday);
+    var days = await fetchSamplingCloudRaw(s, e);
+    if (days === null) return null;
+    var agg = emptyYearSamplingAgg();
+    days.forEach(function (o) {
+        var d = parseDateValue(o.date);
+        if (!d) return;
+        ['online', 'physical'].forEach(function (type) {
+            var combos = (o.dims[type] && o.dims[type].combos) || [];
+            combos.forEach(function (c) {
+                if (!Array.isArray(c)) return;
+                var n = Number(c[5]) || 0;
+                if (!n) return;
+                var site = String(c[0] || '').trim(), reviewer = String(c[3] || '').trim();
+                for (var i = 0; i < n; i++) addSamplingToAgg(agg, type, d, site, reviewer);
+            });
+        });
+    });
+    return agg;
+}
+
 async function fetchAllData(token, phase, tg) {
     // phase: 'first2'=首批（失误表读完整窗口，抽检表读首批窗口，先渲染）| 'rest2'=二批（抽检表补完整窗口剩余）
     var isRest = (phase === 'rest2');
@@ -1261,6 +1372,22 @@ async function fetchAllData(token, phase, tg) {
                 results.push({ ok: false, source: sh.source, name: sh.name, error: e.message });
             }
         }
+        // 抽检数据源：优先优学堂云端每日抽检量（feishu_sampling_*，含抽检人维度）；不覆盖/失败再回退飞书原始表
+        var cloudSampling = null;
+        var csStart = isRest ? targetAll : targetFirst;
+        var csEnd = isRest ? targetRestEnd : targetFirstEnd;
+        var cloudTodayEnd = endOfToday();
+        if (csEnd.getTime() > cloudTodayEnd.getTime()) csEnd = cloudTodayEnd;
+        if (csStart.getTime() <= csEnd.getTime()) {
+            try {
+                var tcs = Date.now();
+                cloudSampling = await fetchSamplingCloudDays(csStart, csEnd);
+                if (cloudSampling) console.log('[计时] ' + phaseLabel + ' 云端抽检量 耗时 ' + (Date.now() - tcs) + 'ms, 行数 ' + (cloudSampling.online.length + cloudSampling.physical.length));
+            } catch (e) { console.warn('[计时] 云端抽检量读取失败，回退飞书原始表：' + e.message); }
+        }
+        if (cloudSampling) {
+            results.push({ ok: true, type: 'sampling_cloud', name: '云端抽检量', online: cloudSampling.online, physical: cloudSampling.physical });
+        } else {
         // 抽检数据源：首批按2周日期定位读表尾区间，二批读[5周起点, 2周起点)区间
         for (var j = 0; j < FEISHU_CONFIG.samplingSheets.length; j++) {
             var sh2 = FEISHU_CONFIG.samplingSheets[j];
@@ -1305,6 +1432,7 @@ async function fetchAllData(token, phase, tg) {
                 results.push({ ok: false, type: sh2.type, name: sh2.name, error: e.message });
             }
         }
+        }
     } finally {
         results.push(await supabaseTask);
     }
@@ -1321,6 +1449,12 @@ function mergePhaseResults(firstList, restList) {
             if (restList[i].ok && restList[i].name === r.name) { mate = restList[i]; break; }
         }
         if (!mate) return r;
+        if (r.type === 'sampling_cloud' && mate.type === 'sampling_cloud') {
+            return Object.assign({}, r, {
+                online: (mate.online || []).concat(r.online || []),
+                physical: (mate.physical || []).concat(r.physical || [])
+            });
+        }
         if (r.rows && mate.rows && mate.rows.length > 0) {
             return Object.assign({}, r, { rows: mate.rows.concat(r.rows) });
         }
@@ -1375,6 +1509,14 @@ function processResults(results) {
             // Supabase判责量（每日feishu_panze_*同步）
             status[res.name] = { ok: true, count: (res.dailyList || []).length };
             panZeSupabaseDaily = res.dailyList || [];
+        } else if (res.type === 'sampling_cloud') {
+            // 云端抽检量（含初审人/抽检人维度）→ 直接并入 sampling 数组
+            var cOn = res.online || [], cPh = res.physical || [];
+            status['线上'] = { ok: true, count: cOn.length };
+            status['实物'] = { ok: true, count: cPh.length };
+            status[res.name || '云端抽检量'] = { ok: true, count: cOn.length + cPh.length };
+            for (var ci = 0; ci < cOn.length; ci++) sampling.online.push(cOn[ci]);
+            for (var cj = 0; cj < cPh.length; cj++) sampling.physical.push(cPh[cj]);
         } else if (res.type) {
             // 抽检数据源（线上/实物）（fetchAllData已去表头并按日期裁剪，从第0行遍历）
             status[res.name] = { ok: true, count: (res.rows || []).length };
@@ -4138,6 +4280,15 @@ function applyUnitChrome() {
     var shotReport = document.getElementById('btnShotReport');
     if (shotReport) shotReport.title = isYear ? '截图年度报告文本' : (isMonth ? '截图月报文本' : '截图周报文本');
     document.getElementById('personTrendTh').textContent = isYear ? '月度趋势' : (isMonth ? '周期趋势' : '四周趋势');
+    var ptt = document.getElementById('personTitleText');
+    if (ptt) ptt.textContent = isYear ? '🏭 三站质量对比' : '👥 抽检明细+失误总览';
+    var ptw = document.getElementById('personTableWrap');
+    if (ptw) ptw.style.display = isYear ? 'none' : '';
+    var ysc = document.getElementById('yearSiteCompare');
+    if (ysc) {
+        if (isYear) ysc.style.display = '';
+        else { ysc.style.display = 'none'; ysc.innerHTML = ''; }
+    }
     if (!isYear) {
         var ytw = document.getElementById('yearTrendWrap');
         if (ytw) ytw.innerHTML = '';
@@ -4477,6 +4628,11 @@ async function fetchPanZeYearFull() {
 
 // 按块拉抽检原始表，只保留聚合量（人/月/站点/天），不把 20 多万行留在内存里
 async function fetchYearSamplingAgg(token, wd, onProgress) {
+    // 2026-12-17：优先读优学堂云端抽检量日键（含 dims 维度），失败/未覆盖再回退飞书原始表
+    try {
+        var cloudAgg = await loadYearSamplingFromCloud(wd);
+        if (cloudAgg) { console.log('[年度] 抽检量走云端日键'); return cloudAgg; }
+    } catch (e) { console.warn('[年度] 云端抽检量读取失败，回退飞书原始表：' + e.message); }
     var agg = emptyYearSamplingAgg();
     var CHUNK = 12000;
     var plan = [], totalWork = 0, doneWork = 0;
@@ -4579,9 +4735,9 @@ function computeYxtStats(raw, wd) {
 }
 
 // 年度聚合：只按当前站点重算，原始数据（全年失误/判责/当前窗口抽检聚合）缓存在 yearRawCache
-function computeYearData(raw) {
+function computeYearData(raw, siteOverride) {
     var wd = raw.wd;
-    var site = currentSite;
+    var site = siteOverride || currentSite;
     function siteOk(siteVal) { return site === 'all' || siteVal === site; }
     var errAll = (raw.errors || []).filter(function (e) {
         return e && e.date && isInWeek(e.date, wd.monday, wd.sunday) && siteMatch(e, site);
@@ -4748,25 +4904,107 @@ function computeYearData(raw) {
 
 function yearDateRangeTxt(wd) { return formatShortDate(wd.monday) + '~' + formatShortDate(wd.sunday); }
 
+// 核心指标 · 四季度对比（同「周度四周对比」的网格样式，2026-12-07 用户定）
+function yearAlpha(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a.toFixed(2) + ')';
+}
 function renderYearKpi(data) {
-    var t = data.total;
-    var covColor = t.hasJudgment ? (t.coverage >= 15 ? '#27ae60' : '#c0392b') : '#94a3b8';
-    var accColor = t.accuracy >= 99 ? '#27ae60' : '#c0392b';
-    var panColor = !t.hasJudgment ? '#94a3b8' : (t.panZeAccuracy >= 99.5 ? '#27ae60' : (t.panZeAccuracy < 99 ? '#c0392b' : '#f39c12'));
-    var jdNote = t.hasJudgment ? '判责量（云端记录自 ' + (data.wd.kind === 'h1' ? '2026-06-10 起，1~5 月未覆盖' : '2026-06-10 起') + '）' : '本区间云端无判责量（2026-06-10 前）';
-    var html = '<div class="table-wrap"><table class="data-table" style="font-size:0.82rem;">' +
-        '<thead><tr><th style="width:24%;">核心指标（' + data.wd.name + '）</th><th style="width:16%;">本期值</th><th style="width:14%;">目标</th><th>说明</th></tr></thead><tbody>' +
-        '<tr><td style="font-weight:600;">复检总量</td><td class="col-num" style="font-weight:700;">' + _fmtInt(t.judgmentCount) + '</td><td class="col-num">--</td><td>' + jdNote + '</td></tr>' +
-        '<tr><td style="font-weight:600;">抽检总量</td><td class="col-num" style="font-weight:700;">' + _fmtInt(t.totalSampling) + '</td><td class="col-num">--</td><td>线上 ' + _fmtInt(t.onlineCount) + ' / 实物 ' + _fmtInt(t.physicalCount) + '</td></tr>' +
-        '<tr><td style="font-weight:600;">抽检覆盖率</td><td class="col-num" style="font-weight:700;color:' + covColor + ';">' + (t.hasJudgment ? _fmtPct(t.coverage) : '--') + '</td><td class="col-num">≥15%</td><td>抽检量 / 判责量（仅算有判责量的 ' + t.judgmentMonthCount + '/' + t.monthCount + ' 个月）</td></tr>' +
-        '<tr><td style="font-weight:600;">抽检准确率</td><td class="col-num" style="font-weight:700;color:' + accColor + ';">' + _fmtPct(t.accuracy) + '</td><td class="col-num">≥99%</td><td>(抽检量 − 抽检失误) / 抽检量</td></tr>' +
-        '<tr><td style="font-weight:600;">失误总量</td><td class="col-num" style="font-weight:700;">' + _fmtInt(t.totalErrors) + '</td><td class="col-num">--</td><td>初审 ' + _fmtInt(t.csErrors) + ' / 抽检 ' + _fmtInt(t.cjErrors) + ' / QA ' + _fmtInt(t.qaErrors) + '</td></tr>' +
-        '<tr><td style="font-weight:600;">复核准确率</td><td class="col-num" style="font-weight:700;color:' + panColor + ';">' + (t.hasJudgment ? _fmtPct(t.panZeAccuracy) : '--') + '</td><td class="col-num">≥99.5%</td><td>(判责量 − 同期失误) / 判责量（同覆盖率月份口径）</td></tr>' +
-        '<tr><td style="font-weight:600;">有效抽检天数 / 人效</td><td class="col-num" style="font-weight:700;">' + _fmtInt(t.activeDays) + ' 天 / ' + _fmtInt(t.dailyAvgEfficiency) + ' 台</td><td class="col-num">--</td><td>日均人效 = 抽检量 / 有效天数</td></tr>' +
-        '</tbody></table></div>' +
-        '<div class="section-meta" style="margin-top:6px;font-size:0.72rem;color:var(--text-muted);">统计范围 ' + yearDateRangeTxt(data.wd) + ' · 站点：' + (currentSite === 'all' ? '全部' : currentSite) + ' · 数据源：飞书失误表 / 抽检原始表 / Supabase 判责量</div>';
+    var qsAll = yearQuarterStats(data);
+    var qs = qsAll.filter(function (q) { return q.hasAny; });
+    var qRange = { q1: '1~3月', q2: '4~6月', q3: '7~9月', q4: '10~11月' };
+    var metrics = [
+        { label: '复检量', get: function (q) { return q.hasJudgment ? q.judgmentCount : null; }, fmt: _fmtInt },
+        { label: '抽检量', get: function (q) { return q.totalSampling; }, fmt: _fmtInt },
+        { label: '有效抽检天数', get: function (q) { return q.activeDays; }, fmt: _fmtInt },
+        { label: '抽检日均人效', get: function (q) { return q.dailyAvgEfficiency; }, fmt: _fmtInt },
+        { label: '失误总量', get: function (q) { return q.totalErrors; }, fmt: _fmtInt },
+        { label: '抽检覆盖率', get: function (q) { return q.hasJudgment ? q.coverage : null; }, fmt: _fmtPct, target: 15 },
+        { label: '抽检准确率', get: function (q) { return q.accuracy; }, fmt: _fmtPct, target: 99 },
+        { label: '复核准确率', get: function (q) { return q.hasJudgment ? q.panZeAccuracy : null; }, fmt: _fmtPct, target: 99.5 }
+    ];
+    if (qs.length === 0) {
+        document.getElementById('kpiRow').innerHTML = '<div class="text-muted text-sm" style="padding:16px;">本区间无数据</div>';
+        return;
+    }
+    var gtc = 'grid-template-columns:130px repeat(' + qs.length + ',1fr);';
+    var kpiTitle = qs.length >= 4 ? ('📅 核心指标 · 四季度对比（' + data.wd.name + '）') : ('📅 核心指标（' + data.wd.name + '）');
+    var html = '<div class="error-weektrend">' +
+        '<div class="ewt-title" style="text-align:center;">' + kpiTitle + '</div>';
+    html += '<div class="ewt-grid" style="' + gtc + '"><div class="ewt-h">指标</div>';
+    qs.forEach(function (q, i) {
+        var isLast = (i === qs.length - 1);
+        html += '<div class="ewt-h" title="' + q.label + '"><div>' + q.label + (isLast ? ' 📌' : '') + '</div><div class="ewt-date">' + (qRange[q.key] || '') + '</div></div>';
+    });
+    html += '</div>';
+
+    metrics.forEach(function (m) {
+        var vals = qs.map(function (q) { return m.get(q); });
+        var nonNull = vals.filter(function (v) { return v !== null && v !== undefined && !isNaN(v); });
+        var max = nonNull.length ? Math.max.apply(null, nonNull) : 0;
+        var min = nonNull.length ? Math.min.apply(null, nonNull) : 0;
+        var accent = (m.label.indexOf('准确率') >= 0) ? '#27ae60' : '#2a5298';
+        html += '<div class="ewt-grid" style="' + gtc + '"><div class="ewt-name">' + m.label + '</div>';
+        vals.forEach(function (v, i) {
+            if (v === null || v === undefined || isNaN(v)) {
+                html += '<div class="ewt-cell" style="background:#f1f5f9;color:#94a3b8;" title="' + m.label + '：判责量未覆盖">--</div>';
+                return;
+            }
+            var a = (max > min) ? (0.08 + (v - min) / (max - min) * 0.5) : 0.2;
+            var bad = (m.target !== undefined) && (v < m.target);
+            var col = a >= 0.5 ? '#ffffff' : '#1e293b';
+            if (bad) col = '#ffd7d7';
+            var style = 'background:' + yearAlpha(accent, a) + ';color:' + col + ';' +
+                (bad ? 'font-weight:700;' : '') +
+                (i === vals.length - 1 ? 'outline:1px solid rgba(42,82,152,.55);outline-offset:-1px;' : '');
+            html += '<div class="ewt-cell" style="' + style + '" title="' + m.label + ' · ' + qs[i].label + '：' + m.fmt(v) + '">' + m.fmt(v) + '</div>';
+        });
+        html += '</div>';
+    });
+    var qNote;
+    if (qs.length >= 4) {
+        qNote = 'Q1 无云端判责量（复检量/覆盖率/复核准确率显示 --）；Q2 仅 2026-06-10~06-30；Q4=10~11 月（12 月未计入）';
+    } else {
+        var q0 = qs[0];
+        if (q0.key === 'q1') qNote = '本季度云端无判责量（2026-06-10 前），复检量/覆盖率/复核准确率显示 --';
+        else if (q0.key === 'q2') qNote = '2026-06-10~06-30 有云端判责量，4~5 月未覆盖（复检量/覆盖率/复核准确率只按 6 月算）';
+        else if (q0.key === 'q3') qNote = '三季度=7~9 月';
+        else qNote = '四季度=10~11 月（12 月未计入）';
+    }
+    html += '<div class="ewt-note">' + qNote + ' · 格子颜色越深=该行数值越大 · 红字=未达目标（覆盖率≥15%、抽检准确率≥99%、复核准确率≥99.5%）</div>';
+    html += '</div>';
     document.getElementById('kpiRow').innerHTML = html;
     document.getElementById('kpiRow').style.display = '';
+}
+
+// 按自然季度汇总（Q1 1~3 月 / Q2 4~6 月 / Q3 7~9 月 / Q4 10~11 月）
+function yearQuarterStats(data) {
+    var arr = [
+        { key: 'q1', label: '一季度', months: 0, totalSampling: 0, judgmentCount: 0, totalErrors: 0, cjErrors: 0, covSampling: 0, panzeErr: 0, judgmentMonths: 0, activeDays: 0 },
+        { key: 'q2', label: '二季度', months: 0, totalSampling: 0, judgmentCount: 0, totalErrors: 0, cjErrors: 0, covSampling: 0, panzeErr: 0, judgmentMonths: 0, activeDays: 0 },
+        { key: 'q3', label: '三季度', months: 0, totalSampling: 0, judgmentCount: 0, totalErrors: 0, cjErrors: 0, covSampling: 0, panzeErr: 0, judgmentMonths: 0, activeDays: 0 },
+        { key: 'q4', label: '四季度', months: 0, totalSampling: 0, judgmentCount: 0, totalErrors: 0, cjErrors: 0, covSampling: 0, panzeErr: 0, judgmentMonths: 0, activeDays: 0 }
+    ];
+    (data.months || []).forEach(function (m) {
+        var mi = parseInt(String(m.ym).slice(5, 7), 10) - 1;
+        var q = arr[Math.max(0, Math.min(3, Math.floor(mi / 3)))];
+        q.months++;
+        q.totalSampling += m.totalSampling;
+        q.judgmentCount += m.judgmentCount;
+        q.totalErrors += m.totalErrors;
+        q.cjErrors += m.cjErrors;
+        q.activeDays += m.activeDays || 0;
+        if (m.hasJudgment) { q.judgmentMonths++; q.covSampling += m.totalSampling; q.panzeErr += m.totalErrors; }
+    });
+    arr.forEach(function (q) {
+        q.coverage = q.judgmentCount > 0 ? q.covSampling / q.judgmentCount * 100 : 0;
+        q.accuracy = q.totalSampling > 0 ? (q.totalSampling - q.cjErrors) / q.totalSampling * 100 : 100;
+        q.panZeAccuracy = q.judgmentCount > 0 ? (q.judgmentCount - q.panzeErr) / q.judgmentCount * 100 : 100;
+        q.dailyAvgEfficiency = q.activeDays > 0 ? Math.round(q.totalSampling / q.activeDays) : 0;
+        q.hasJudgment = q.judgmentCount > 0;
+        q.hasAny = q.months > 0;
+    });
+    return arr;
 }
 
 function renderYearTrendWrap(data) {
@@ -4841,84 +5079,135 @@ function renderYearTrendWrap(data) {
             '<div class="section-meta" style="font-size:0.74rem;">前 ' + topCats.length + ' 项合计占全部失误 <b>' + (data.total.totalErrors > 0 ? (cum / data.total.totalErrors * 100).toFixed(2) : '0.00') + '%</b>（共 ' + data.total.totalErrors + ' 条）</div>' : '<div class="text-muted text-sm">本期无失误记录</div>') +
         '<div class="section-meta" style="margin-top:6px;font-size:0.74rem;">来源分布：' + srcHtml + '</div></div>';
 
-    var html = '<div style="margin-bottom:14px;">' +
-        '<div style="font-weight:600;color:#1f3a6b;margin:4px 0 8px;">📅 月度趋势 · 品控基线</div>' + h1 +
-        '<div style="font-weight:600;color:#1f3a6b;margin:14px 0 8px;">📅 月度趋势 · 抽检品控</div>' + h2 +
+    var monthHtml = '<details class="year-month-details"><summary>📅 月度明细（点击展开）</summary>' +
+        '<div style="font-weight:600;color:#1f3a6b;margin:4px 0 8px;">月度趋势 · 品控基线</div>' + h1 +
+        '<div style="font-weight:600;color:#1f3a6b;margin:14px 0 8px;">月度趋势 · 抽检品控</div>' + h2 +
         (notes.length ? '<div class="section-meta" style="margin-top:6px;font-size:0.72rem;color:var(--text-muted);">' + notes.join(' · ') + '（复检量/覆盖率/复核准确率仅统计云端有判责量的月份）</div>' : '') +
-        issueHtml +
-        '</div>';
+        '</details>';
+    var html = '<div style="margin-bottom:14px;">' + monthHtml + issueHtml + '</div>';
     document.getElementById('yearTrendWrap').innerHTML = html;
 }
 
-function renderYearPersonTable(data) {
-    var stats = sortPersonStats(data.personStats, personSortCol, personSortAsc);
-    window._allWeeksCache = data.months;   // 供总计趋势弹窗使用（每项含 monday/sunday/统计字段）
-    var maxMonths = Math.max(1, data.months.length);
-
-    // 总计
-    var tSampling = 0, tPanZe = 0, tErr = 0, tTotalErr = 0, tPanzeErr = 0;
-    stats.forEach(function (p) {
-        tSampling += p.sampling; tPanZe += (p.panZe || 0); tErr += p.errors;
-        tTotalErr += (p.totalErrors || 0); tPanzeErr += (p.panzeErrWindow !== undefined ? p.panzeErrWindow : (p.totalErrors || 0));
+// ===== 年度视图：三站质量对比（替代人员明细表）=====
+// 指标：抽检量（占比）、失误量、整体准确率（复核准确率）、本季度环比（年度=四季度 vs 三季度）
+function yearSiteQuarterMetrics(raw, site, qIdx) {
+    var err = 0, jd = 0;
+    var novEnd = new Date(2026, 10, 30, 23, 59, 59, 999).getTime();
+    function quarterOf(d) {
+        if (!d || d.getFullYear() !== 2026) return -1;
+        var m = d.getMonth();
+        if (m > 10) return -1;   // 12 月不计入
+        return Math.floor(m / 3);
+    }
+    function errSite(e) { return e.site || SITE_MAP[fixPanZeName(e.reviewer)] || ''; }
+    (raw.errors || []).forEach(function (e) {
+        if (!e || !e.date || e.date.getTime() > novEnd) return;
+        if (quarterOf(e.date) !== qIdx) return;
+        if (site !== 'all' && errSite(e) !== site) return;
+        err++;
     });
-    var tCov = tPanZe > 0 ? (data.total.coverageSampling || 0) / tPanZe * 100 : 0;
-    var tAcc = tPanZe > 0 ? Math.max(0, (tPanZe - tPanzeErr) / tPanZe * 100) : null;
-    var tSampAcc = tSampling > 0 ? Math.max(0, (tSampling - tErr) / tSampling * 100) : null;
-    var totalAccHistory = data.months.map(function (m) { return m.hasJudgment ? m.panZeAccuracy : null; });
-    var totalSpark = buildSparkline(totalAccHistory, 88, 22);
-    var totalTrendIcon = getTrendIcon(totalAccHistory);
-    var totalAccTxt = tAcc === null ? '--' : tAcc.toFixed(2) + '%';
-    var totalAccColor = tAcc === null ? '#94a3b8' : (tAcc >= 99.5 ? '#27ae60' : (tAcc < 99 ? '#c0392b' : '#f39c12'));
-
-    var tbody = '<tr style="background:#f1f5f9;font-weight:700;border-bottom:3px solid #2a5298;cursor:pointer;" onclick="showTotalTrendPopup()" title="点击查看月度趋势">' +
-        '<td style="text-align:center;">📊</td>' +
-        '<td class="col-name" style="font-weight:700;">总计 <span style="font-weight:400;color:#5e6f8d;">(' + stats.length + '人)</span></td>' +
-        '<td style="text-align:center;">--</td>' +
-        '<td class="col-num">' + tSampling + '</td>' +
-        '<td class="col-num">' + tPanZe + '</td>' +
-        '<td class="col-num">' + (tPanZe > 0 ? tCov.toFixed(2) + '%' : '--') + '</td>' +
-        '<td class="col-num">' + tErr + '</td>' +
-        '<td class="col-num fw-600" style="color:' + (tSampAcc === null ? '#94a3b8' : (tSampAcc >= 99.5 ? '#27ae60' : (tSampAcc < 99 ? '#c0392b' : '#f39c12'))) + '">' + (tSampAcc === null ? '--' : tSampAcc.toFixed(2) + '%') + '</td>' +
-        '<td class="col-num fw-600">' + tTotalErr + '</td>' +
-        '<td class="col-num fw-600" style="color:' + totalAccColor + '">' + totalAccTxt + '</td>' +
-        '<td class="col-num">' + (totalSpark || '<span class="text-muted">--</span>') + '</td>' +
-        '<td class="text-center">' + totalTrendIcon + '</td></tr>';
-
-    stats.forEach(function (p, i) {
-        var accHistory = p.monthly.map(function (m) { return m.accuracy; });
-        var spark = buildSparkline(accHistory, 88, 22);
-        var trendIcon = getTrendIcon(accHistory);
-        var siteClass = p.site === '深圳' ? 'sz' : (p.site === '青岛' ? 'qd' : (p.site === '成都' ? 'cd' : ''));
-        var accTxt, accColor, lightTag;
-        if (p.accuracy === null || p.accuracy === undefined) { accTxt = '--'; accColor = '#94a3b8'; lightTag = ''; }
-        else if (p.accuracy < 99) { accTxt = p.accuracy.toFixed(2) + '%'; accColor = '#c0392b'; lightTag = '<span class="tag tag-red">🔴</span>'; }
-        else if (p.accuracy < 99.5) { accTxt = p.accuracy.toFixed(2) + '%'; accColor = '#f39c12'; lightTag = '<span class="tag tag-yellow">🟡</span>'; }
-        else { accTxt = p.accuracy.toFixed(2) + '%'; accColor = '#27ae60'; lightTag = '<span class="tag tag-green">🟢</span>'; }
-        var sampAccTxt, sampAccColor;
-        if (p.samplingAccuracy === null || p.samplingAccuracy === undefined) { sampAccTxt = '--'; sampAccColor = '#94a3b8'; }
-        else if (p.samplingAccuracy < 99) { sampAccTxt = p.samplingAccuracy.toFixed(2) + '%'; sampAccColor = '#c0392b'; }
-        else if (p.samplingAccuracy < 99.5) { sampAccTxt = p.samplingAccuracy.toFixed(2) + '%'; sampAccColor = '#f39c12'; }
-        else { sampAccTxt = p.samplingAccuracy.toFixed(2) + '%'; sampAccColor = '#27ae60'; }
-        var lightClass = (p.accuracy === null || p.accuracy === undefined) ? '' : (p.accuracy < 99 ? 'row-red' : (p.accuracy < 99.5 ? 'row-yellow' : 'row-green'));
-        var isNewbie = (data.students || []).some(function (s) { return s && s.name === p.name; });
-        tbody += '<tr class="' + lightClass + '">' +
-            '<td>' + (i + 1) + '</td>' +
-            '<td class="col-name"><span class="clickable" onclick="showPersonDetail(\'' + p.name.replace(/'/g, "\\'") + '\')">' + p.name + '</span>' +
-            (isNewbie ? ' <span style="font-size:0.62rem;background:#eef2ff;color:#2a5298;padding:1px 4px;border-radius:4px;">🎓新人</span>' : '') + '</td>' +
-            '<td>' + (p.site ? '<span class="site-tag ' + siteClass + '">' + p.site + '</span>' : '--') + '</td>' +
-            '<td class="col-num fw-600">' + p.sampling + '</td>' +
-            '<td class="col-num fw-600">' + (p.panZe || 0) + '</td>' +
-            '<td class="col-num">' + (p.panZe > 0 ? p.coverage.toFixed(2) + '%' : '--') + '</td>' +
-            '<td class="col-num">' + p.errors + '</td>' +
-            '<td class="col-num fw-600" style="color:' + sampAccColor + '">' + sampAccTxt + '</td>' +
-            '<td class="col-num fw-600">' + (p.totalErrors || 0) + '</td>' +
-            '<td class="col-num fw-600" style="color:' + accColor + '">' + accTxt + ' ' + lightTag + '</td>' +
-            '<td class="col-num" style="cursor:pointer;" onclick="showPersonDetail(\'' + p.name.replace(/'/g, "\\'") + '\')" title="点击查看' + p.name + '月度趋势">' + (spark || '<span class="text-muted">--</span>') + '</td>' +
-            '<td class="text-center">' + trendIcon + '</td></tr>';
+    (raw.panze || []).forEach(function (daily) {
+        if (!daily || !daily.date || daily.date.getTime() > novEnd) return;
+        if (quarterOf(daily.date) !== qIdx) return;
+        var map = daily.map || {};
+        Object.keys(map).forEach(function (rawName) {
+            var name = fixPanZeName(rawName);
+            var ps = SITE_MAP[name] || '';
+            if (!ps) { var pa = raw.samplingAgg.byPerson[name]; if (pa) ps = pa.site || ''; }
+            if (site !== 'all' && ps !== site) return;
+            var v = map[rawName], cnt = 0;
+            if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { cnt += Number(v[k]) || 0; });
+            else cnt = Number(v) || 0;
+            jd += cnt;
+        });
     });
+    return { errors: err, judgment: jd, accuracy: jd > 0 ? (jd - err) / jd * 100 : null };
+}
 
-    document.getElementById('personTbody').innerHTML = tbody;
-    document.getElementById('personMeta').textContent = '共 ' + stats.length + ' 人 | 抽检覆盖 ' + data.sampledCount + ' 人 | 失误 ' + stats.filter(function (p) { return p.errors > 0; }).length + ' 人 | 判责合计 ' + data.total.judgmentCount + ' 单' + (data.total.hasJudgment ? '' : ' | 本区间云端无判责量');
+function renderYearSiteCards(raw, data) {
+    var sites = ['成都', '青岛', '深圳'];
+    var colors = { '成都': '#27ae60', '青岛': '#e67e22', '深圳': '#2a5298' };
+    var allData = computeYearData(raw, 'all');
+    var siteData = {};
+    sites.forEach(function (s) { siteData[s] = computeYearData(raw, s); });
+    var totalSampling = allData.total.totalSampling;
+    var qInfo = null;
+    if (data.wd.kind === 'full' || data.wd.kind === 'q4') qInfo = { cur: 3, prev: 2, label: '四季度环比', sub: 'Q4 vs Q3' };
+    else if (data.wd.kind === 'q3') qInfo = { cur: 2, prev: 1, label: '三季度环比', sub: 'Q3 vs Q2' };
+    else if (data.wd.kind === 'q2') qInfo = { cur: 1, prev: 0, label: '二季度环比', sub: 'Q2 vs Q1' };
+
+    function siteHead(s) { return '<span class="ysc-site"><i class="ysc-dot" style="background:' + colors[s] + '"></i>' + s + '</span>'; }
+    function barCell(pct, color, extra) {
+        return '<div class="ysc-bar"><div class="ysc-fill" style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%;background:' + color + ';' + (extra || '') + '"></div></div>';
+    }
+    function card(title, sub, inner) {
+        return '<div class="year-site-card"><div class="ysc-title"><span>' + title + '</span><span class="ysc-sub">' + sub + '</span></div>' + inner + '</div>';
+    }
+
+    var errMax = 1;
+    sites.forEach(function (s) { errMax = Math.max(errMax, siteData[s].total.totalErrors); });
+    var c1 = sites.map(function (s) {
+        var v = siteData[s].total.totalErrors;
+        return '<div class="ysc-row">' + siteHead(s) + barCell(v / errMax * 100, colors[s]) + '<span class="ysc-val">' + _fmtInt(v) + ' 条</span></div>';
+    }).join('');
+
+    var c2 = sites.map(function (s) {
+        var v = siteData[s].total.totalSampling;
+        var share = totalSampling > 0 ? v / totalSampling * 100 : 0;
+        return '<div class="ysc-row">' + siteHead(s) + barCell(share, colors[s]) + '<span class="ysc-val">' + share.toFixed(1) + '%<br><span style="font-weight:400;color:#5e6f8d;font-size:0.66rem;">' + _fmtInt(v) + ' 台</span></span></div>';
+    }).join('');
+
+    var c3 = sites.map(function (s) {
+        var t = siteData[s].total;
+        if (!t.hasJudgment) return '<div class="ysc-row">' + siteHead(s) + barCell(0, '#cbd5e1') + '<span class="ysc-val" style="color:#94a3b8;">--</span></div>';
+        var pct = Math.max(0, Math.min(100, (t.panZeAccuracy - 99) * 100));
+        var badge = t.panZeAccuracy >= 99.5 ? '🟢' : (t.panZeAccuracy < 99 ? '🔴' : '🟡');
+        var col = t.panZeAccuracy >= 99.5 ? '#27ae60' : (t.panZeAccuracy < 99 ? '#c0392b' : '#f39c12');
+        var bar = '<div class="ysc-bar"><div class="ysc-fill" style="width:' + pct.toFixed(1) + '%;background:' + colors[s] + '"></div><div class="ysc-target" style="left:50%;" title="目标 99.5%"></div></div>';
+        return '<div class="ysc-row">' + siteHead(s) + bar + '<span class="ysc-val" style="color:' + col + ';">' + t.panZeAccuracy.toFixed(2) + '% ' + badge + '</span></div>';
+    }).join('');
+
+    var c4 = '';
+    if (!qInfo) {
+        c4 = '<div class="ysc-note" style="margin-top:10px;">本季度（一季度）无上一季度判责量，暂不显示环比</div>';
+    } else {
+        var pairs = sites.map(function (s) {
+            return { site: s, cur: yearSiteQuarterMetrics(raw, s, qInfo.cur), prev: yearSiteQuarterMetrics(raw, s, qInfo.prev) };
+        });
+        var maxAbs = 1;
+        pairs.forEach(function (p) { if (p.cur.judgment > 0 && p.prev.judgment > 0) maxAbs = Math.max(maxAbs, Math.abs(p.cur.errors - p.prev.errors)); });
+        c4 = pairs.map(function (p) {
+            var s = p.site;
+            if (!(p.cur.judgment > 0 && p.prev.judgment > 0)) {
+                return '<div class="ysc-row">' + siteHead(s) + barCell(0, '#e2e8f0') + '<span class="ysc-val" style="color:#94a3b8;font-weight:400;">--<br><span style="font-size:0.64rem;">' + (p.prev.judgment === 0 ? '上季度无判责量' : '本季度无判责量') + '</span></span></div>';
+            }
+            var dErr = p.cur.errors - p.prev.errors;
+            var dAcc = p.cur.accuracy - p.prev.accuracy;
+            var errCol = dErr === 0 ? '#94a3b8' : (dErr < 0 ? '#27ae60' : '#c0392b');
+            var accCol = Math.abs(dAcc) < 0.005 ? '#94a3b8' : (dAcc > 0 ? '#27ae60' : '#c0392b');
+            var errTxt = dErr === 0 ? '持平' : (dErr > 0 ? '↑' + dErr : '↓' + (-dErr));
+            var accTxt = Math.abs(dAcc) < 0.005 ? '持平' : (dAcc > 0 ? '↑' + dAcc.toFixed(2) : '↓' + (-dAcc).toFixed(2)) + 'pp';
+            return '<div class="ysc-row">' + siteHead(s) + barCell(Math.abs(dErr) / maxAbs * 100, errCol) + '<span class="ysc-val"><span style="color:' + errCol + ';">失误 ' + errTxt + '</span><br><span style="color:' + accCol + ';font-size:0.66rem;">准确率 ' + accTxt + '</span></span></div>';
+        }).join('');
+    }
+
+    var html = '<div class="year-site-cards">' +
+        card('失误量', '合计 ' + _fmtInt(allData.total.totalErrors) + ' 条', c1) +
+        card('抽检占比', '合计 ' + _fmtInt(totalSampling) + ' 台', c2) +
+        card('整体准确率', '目标 ≥99.5%', c3) +
+        card(qInfo ? qInfo.label : '季度环比', qInfo ? qInfo.sub : '--', c4) +
+        '</div>' +
+        '<div class="section-meta" style="margin:6px 0 14px;font-size:0.72rem;color:var(--text-muted);">整体准确率 = 复核准确率 =(判责量−失误)/判责量；条形基线 99%~100%，红线=99.5% 目标；抽检占比 = 本站抽检量 / 三站合计；' +
+        (qInfo ? qInfo.label.replace('环比', '') + ' = ' + (qInfo.cur === 3 ? '10~11 月 vs 7~9 月' : (qInfo.cur === 2 ? '7~9 月 vs 4~6 月' : '4~6 月 vs 1~3 月')) + '（12 月未计入）' : '') + '</div>';
+
+    var ysc = document.getElementById('yearSiteCompare');
+    if (ysc) { ysc.innerHTML = html; ysc.style.display = ''; }
+    var ptw = document.getElementById('personTableWrap');
+    if (ptw) ptw.style.display = 'none';
+    var ptt = document.getElementById('personTitleText');
+    if (ptt) ptt.textContent = '🏭 三站质量对比';
+    var meta = document.getElementById('personMeta');
+    if (meta) meta.textContent = '三站合计：抽检 ' + allData.total.totalSampling + ' · 失误 ' + allData.total.totalErrors + ' · 整体准确率 ' + (allData.total.hasJudgment ? allData.total.panZeAccuracy.toFixed(2) + '%' : '--');
 }
 
 function buildYearMonthTrendCard(curStat, wd, accent) {
@@ -4981,31 +5270,41 @@ function genYearReportText(data) {
     lines.push(wd.name + '品控复盘（自动生成）');
     lines.push('统计范围：' + formatDate(wd.monday) + ' ~ ' + formatDate(wd.sunday) + ' · 站点：' + (currentSite === 'all' ? '全部' : currentSite));
     if (!t.hasJudgment) lines.push('（云端判责量自 2026-06-10 起才有记录，本区间暂无判责数据）');
-    else if (wd.kind !== 'h2') lines.push('（判责量云端记录自 2026-06-10 起，1~5 月未覆盖）');
+    else if (['full', 'q1', 'q2'].indexOf(wd.kind) >= 0) lines.push('（判责量云端记录自 2026-06-10 起，1~5 月未覆盖）');
     lines.push('');
     lines.push('一、品控基线');
     lines.push('- 复检总量：' + (t.hasJudgment ? t.judgmentCount + ' 台' : '--') + '；失误总量：' + t.totalErrors + ' 条（初审 ' + t.csErrors + ' / 抽检 ' + t.cjErrors + ' / QA ' + t.qaErrors + '）');
     lines.push('- 复核准确率：' + (t.hasJudgment ? t.panZeAccuracy.toFixed(2) + '%（目标 99.5%，按有判责量的 ' + t.judgmentMonthCount + '/' + t.monthCount + ' 个月）' : '--'));
+    var isFullYear = wd.kind === 'full';
+    var qStats = isFullYear ? yearQuarterStats(data) : null;
     var errMax = null, errMin = null, accMin = null;
-    data.months.forEach(function (m) {
+    var peakUnits = isFullYear ? qStats.filter(function (q) { return q.hasAny; }) : data.months;
+    peakUnits.forEach(function (m) {
         if (!errMax || m.totalErrors > errMax.totalErrors) errMax = m;
         if (m.totalErrors > 0 && (!errMin || m.totalErrors < errMin.totalErrors)) errMin = m;
         if (m.hasJudgment && (!accMin || m.panZeAccuracy < accMin.panZeAccuracy)) accMin = m;
     });
-    if (errMax) lines.push('- 月度失误最多：' + errMax.label + '（' + errMax.totalErrors + ' 条）' + (errMin ? '；最少：' + errMin.label + '（' + errMin.totalErrors + ' 条）' : ''));
-    if (accMin) lines.push('- 月度复核准确率最低：' + accMin.label + '（' + accMin.panZeAccuracy.toFixed(2) + '%）');
+    var peakWord = isFullYear ? '季度' : '月度';
+    if (errMax) lines.push('- ' + peakWord + '失误最多：' + errMax.label + '（' + errMax.totalErrors + ' 条）' + (errMin ? '；最少：' + errMin.label + '（' + errMin.totalErrors + ' 条）' : ''));
+    if (accMin) lines.push('- ' + peakWord + '复核准确率最低：' + accMin.label + '（' + accMin.panZeAccuracy.toFixed(2) + '%）');
+    if (isFullYear) {
+        lines.push('- 季度概览：' + qStats.filter(function (q) { return q.hasAny; }).map(function (q) {
+            return q.label + ' 复检 ' + (q.hasJudgment ? q.judgmentCount : '--') + ' / 抽检 ' + q.totalSampling + ' / 失误 ' + q.totalErrors + ' / 复核准确率 ' + (q.hasJudgment ? q.panZeAccuracy.toFixed(2) + '%' : '--');
+        }).join('；'));
+    }
     lines.push('');
     lines.push('二、抽检品控');
     lines.push('- 抽检总量：' + t.totalSampling + ' 台（线上 ' + t.onlineCount + ' / 实物 ' + t.physicalCount + '）');
     lines.push('- 抽检覆盖率：' + (t.hasJudgment ? t.coverage.toFixed(2) + '%（目标 15%，按有判责量的 ' + t.judgmentMonthCount + '/' + t.monthCount + ' 个月）' : '--') + '；抽检准确率：' + t.accuracy.toFixed(2) + '%（目标 99%）');
     lines.push('- 有效抽检天数：' + t.activeDays + ' 天，日均人效≈' + t.dailyAvgEfficiency + ' 台');
     var covMax = null, covMin = null;
-    data.months.forEach(function (m) {
+    var covUnits = isFullYear ? qStats.filter(function (q) { return q.hasJudgment; }) : data.months;
+    covUnits.forEach(function (m) {
         if (!m.hasJudgment) return;
         if (!covMax || m.coverage > covMax.coverage) covMax = m;
         if (!covMin || m.coverage < covMin.coverage) covMin = m;
     });
-    if (covMax) lines.push('- 月度覆盖率最高：' + covMax.label + '（' + covMax.coverage.toFixed(2) + '%）；最低：' + covMin.label + '（' + covMin.coverage.toFixed(2) + '%）');
+    if (covMax) lines.push('- ' + peakWord + '覆盖率最高：' + covMax.label + '（' + covMax.coverage.toFixed(2) + '%）；最低：' + covMin.label + '（' + covMin.coverage.toFixed(2) + '%）');
     lines.push('');
     lines.push('三、问题点析出');
     var top5 = (data.catList || []).slice(0, 5);
@@ -5113,7 +5412,7 @@ function renderYearAll(raw) {
     window._yearData = data;
     renderYearKpi(data);
     renderYearTrendWrap(data);
-    renderYearPersonTable(data);
+    renderYearSiteCards(raw, data);
     var prevWd = prevYearRange(raw.wd);
     var curWd = { monday: raw.wd.monday, sunday: raw.wd.sunday, name: raw.wd.name, kind: raw.wd.kind };
     var prevWind = prevWd ? { monday: prevWd.monday, sunday: prevWd.sunday, name: prevWd.name, kind: prevWd.kind } : null;
